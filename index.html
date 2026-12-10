@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Link Start Builder</title>
+<meta name="claude:search" content="A character build planner for the Roblox game Link Start, in the style of the Deepwoken builder. Pick a race, trait and level, spend stat points across eight stats, equip a weapon, shield, armor, two accessories and a familiar, and see the combined bonuses and unlocked skills update live. Styled like a floating system menu with orange highlights.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a player's tool, crisp and game-like, never cluttered
+   IDEA: the in-game system menu window — white panels, orange focus, a status sheet
+   PICTURE: the builder itself, with the live character sheet as the hero
+   COLOUR and TYPE: steel-blue sky ground, white panels, orange #f0821e accent; Exo 2 + Inter
+   LAYOUT: header strip with core picks, then choices left and a sticky sheet right; stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#dfe9f1,#0f171f);--bg2:light-dark(#c9d9e6,#16222d);--pn:light-dark(#ffffff,#1b2733);--ln:light-dark(#cfdbe5,#2b3a48);--ink:light-dark(#13202c,#e7eef4);--mut:light-dark(#5b6d7d,#93a6b7);--ac:#f0821e;--ac2:light-dark(#fff1e4,#3a2614);--ok:light-dark(#1d8a5b,#5fd39c);--bad:light-dark(#c0392b,#ff7b6b);--blue:light-dark(#2c7fb8,#6cb8ea)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(180deg,var(--bg2),var(--bg) 420px);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Exo 2",Inter,sans-serif;margin:0;line-height:1.1}
+button,select,input{font:inherit;color:inherit}
+select,input[type=text],textarea{background:var(--pn);border:1px solid var(--ln);border-radius:8px;padding:10px 12px;min-height:44px;width:100%;font-size:16px}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ln);background:var(--pn);cursor:pointer;font-weight:600}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.mut{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:22px max(4vw,14px) 18px;display:grid;gap:16px}
+.ttl{display:flex;flex-wrap:wrap;align-items:end;gap:10px 18px;justify-content:space-between}
+.ttl h1{font-size:clamp(30px,5vw,46px);font-weight:800;letter-spacing:-.01em}
+.ttl h1 span{color:var(--ac)}
+.core{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:14px;box-shadow:0 10px 30px -18px rgba(10,30,50,.45)}
+.core label{display:grid;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
+.lvl{display:flex;gap:10px;align-items:center}
+.lvl input[type=range]{flex:1;accent-color:var(--ac);min-height:44px}
+.lvl output{font:800 28px "Exo 2";min-width:2.4ch;text-align:right;color:var(--ink)}
+.pts{display:flex;align-items:center;gap:12px;border-radius:10px;background:var(--ac2);padding:8px 14px}
+.pts b{font:800 30px "Exo 2";color:var(--ac)}
+.pts.over b{color:var(--bad)}
+@media(max-width:820px){.core{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:480px){.core{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+  <div class="ttl">
+    <h1>Link Start <span>Builder</span></h1>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="bReset">Reset</button>
+      <button class="btn" id="bShare">Share code</button>
+      <button class="btn pri" id="bSave">Save build</button>
+    </div>
+  </div>
+  <div class="core">
+    <label>Race<select id="race"></select></label>
+    <label>Trait<select id="trait"></select></label>
+    <label>Level<div class="lvl"><input type="range" id="lv" min="1" max="100" value="25"><output id="lvo">25</output></div></label>
+    <div class="pts" id="ptsBox"><b id="pts">0</b><div class="mut" id="ptsTxt">stat points left</div></div>
+  </div>
+  <p class="mut" style="margin:0">Numbers come from the fan-made Link Start Trello board (December 2026, beta). Items marked “stats not listed” are on the board without numbers yet.</p>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;padding:0 max(4vw,14px) 40px;align-items:start}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:16px;margin-bottom:18px}
+.pn h2{font-size:22px;margin-bottom:4px}
+.side{position:sticky;top:12px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.side{position:static}}
+.srow{display:grid;grid-template-columns:8.5em 44px minmax(0,1fr) 44px 4.2em;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--ln)}
+.srow:first-of-type{border-top:0}
+.sn b{display:block;font-family:"Exo 2";font-size:17px}
+.sn small{color:var(--mut);font-size:13px;line-height:1.3;display:block}
+.srow .btn{padding:0;font-size:20px}
+.bar{position:relative;height:28px;border-radius:6px;background:var(--bg);overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#f7a55a,var(--ac));transition:width .15s}
+.bar u{position:absolute;top:0;bottom:0;width:2px;background:var(--pn);opacity:.9}
+.bar input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;margin:0}
+.sv{font:800 20px "Exo 2";text-align:right;white-space:nowrap}
+.sv small{font:500 12px Inter;color:var(--mut)}
+.ms{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.ms span{font-size:13px;padding:3px 9px;border-radius:99px;border:1px solid var(--ln);color:var(--mut)}
+.ms span.on{background:var(--ac2);border-color:var(--ac);color:var(--ink);font-weight:600}
+@media(max-width:560px){.srow{grid-template-columns:44px minmax(0,1fr) 44px 3.6em}.sn{grid-column:1/-1}}
+</style>
+<main class="main">
+<div>
+  <section class="pn">
+    <h2>Stats</h2>
+    <p class="mut" style="margin:0 0 6px">2 points per level, 75 cap per stat. Your trait’s stat can go to 100. Skills unlock at 25, 50, 75 and 100.</p>
+    <div id="stats"></div>
+  </section>
+
+<style>
+.eq{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.slot{display:grid;gap:4px}
+.slot>span{font-size:13px;font-weight:600;color:var(--mut)}
+.chip{font-size:13px;line-height:1.35;min-height:1.3em}
+.chip em{font-style:normal;color:var(--blue)}
+.chip .w{color:var(--bad);font-weight:600}
+.tier{display:inline-block;font:700 12px "Exo 2";padding:0 6px;border-radius:4px;background:var(--ac);color:#fff;margin-right:4px}
+@media(max-width:560px){.eq{grid-template-columns:minmax(0,1fr)}}
+</style>
+  <section class="pn">
+    <h2>Equipment</h2>
+    <p class="mut" style="margin:0 0 12px">Gear above your level is still listed, flagged in red.</p>
+    <div class="eq" id="eq"></div>
+  </section>
+
+<style>
+.fam{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.fc{border:1px solid var(--ln);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--pn);text-align:left;display:grid;gap:3px;min-height:44px}
+.fc b{font-family:"Exo 2";font-size:16px}
+.fc small{color:var(--mut);font-size:13px;line-height:1.35}
+.fc.on{border-color:var(--ac);background:var(--ac2);box-shadow:0 0 0 1px var(--ac)}
+.fc.lock{opacity:.55}
+</style>
+  <section class="pn">
+    <h2>Familiar</h2>
+    <p class="mut" style="margin:0 0 12px">Taming 10 lets you tame Floor 2 mobs, 20 opens Floor 3. Mounts need 75 Taming.</p>
+    <div class="fam" id="fam"></div>
+  </section>
+</div>
+
+<style>
+.sheet h2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.big div{background:var(--bg);border-radius:10px;padding:10px}
+.big b{display:block;font:800 clamp(22px,3vw,30px) "Exo 2"}
+.big span{font-size:13px;color:var(--mut)}
+.tot{width:100%;border-collapse:collapse;font-size:15px}
+.tot td{padding:6px 0;border-top:1px solid var(--ln)}
+.tot td:last-child{text-align:right;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tot small{color:var(--mut);font-weight:400}
+.sk{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.sk li{font-size:14px;line-height:1.4;border-left:3px solid var(--ac);padding-left:10px}
+.sk b{font-family:"Exo 2"}
+h3{font-size:17px;margin:16px 0 4px}
+</style>
+<aside class="side">
+  <section class="pn sheet">
+    <h2><span id="shName">Character</span><span class="mut" id="shLv"></span></h2>
+    <div class="big">
+      <div><b id="bAtk">0</b><span>Weapon attack</span></div>
+      <div><b id="bHp">+0</b><span>Bonus max HP</span></div>
+      <div><b id="bRes">0%</b><span>Resist</span></div>
+    </div>
+    <table class="tot" id="tot"></table>
+    <h3>Race and trait</h3><ul class="sk" id="inh"></ul>
+    <h3>Unlocked stat skills</h3><ul class="sk" id="sk"></ul>
+    <h3>Familiar</h3><ul class="sk" id="famOut"></ul>
+  </section>
+  <section class="pn">
+    <h2>Saved builds</h2>
+    <div id="saved" class="mut" style="margin:8px 0">No saved builds yet.</div>
+    <label class="mut" for="imp">Paste a build code</label>
+    <div style="display:flex;gap:8px;margin-top:4px"><input type="text" id="imp" placeholder="LS1…"><button class="btn" id="bImp">Load</button></div>
+    <p class="mut" id="msg" style="min-height:1.4em;margin:8px 0 0"></p>
+  </section>
+</aside>
+</main>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(5,15,25,.55);display:none;place-items:center;padding:16px;z-index:9}
+.dlg.on{display:grid}
+.dlg>div{background:var(--pn);border-radius:14px;padding:18px;width:min(520px,100%);display:grid;gap:10px}
+.dlg textarea{min-height:90px;font-family:ui-monospace,monospace;font-size:14px;resize:vertical}
+</style>
+<div class="dlg" id="dlg"><div>
+  <h2 id="dT">Share code</h2>
+  <textarea id="dTxt" readonly></textarea>
+  <div style="display:flex;gap:8px;justify-content:end"><button class="btn" id="dClose">Close</button><button class="btn pri" id="dCopy">Copy</button></div>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const STATS=[
+ ['pro','Prowess','DMG +1% per 10',[[25,'Battle Rhythm','each hit of your basic string is 3% stronger than the last, up to 15%'],[50,'Skill Mastery','gap between sword skills cut from 0.5s to 0.4s'],[75,'Overdrive','a skill connect costs one SP segment instead of two'],[100,'Bloodlust','heal 3% HP on every hit']]],
+ ['cra','Craftsmanship','Repair cost −3%, +0.2% double craft per 10',[[25,'Thrift','25% chance of a bonus ingot when smelting, repairs cost half'],[50,'Fine Make','forged weapons get 10% more damage (Blacksmith: doubles one extra stat)'],[75,'Enchant','add Fire, Poison or Paralysis to one weapon at a smith'],[100,'Masterpiece','not documented yet']]],
+ ['agi','Agility','Dodge cooldown −2%, Speed +1 per 10',[[25,'Light Feet','dodge cooldown −20%'],[50,'Windrunner','out-of-combat sprint at three times walk speed'],[75,'Afterimage','easier perfect dodges; an afterimage strikes back'],[100,'Lightning Flash','not documented yet']]],
+ ['com','Command','Party damage +0.5% per 10',[[25,'Formation','you and party within 40 studs take 5% less damage'],[50,'Expose (X)','locked target deals 10% less and takes 10% more for 30s, every 5 min'],[75,'Inspire','you and nearby party earn 20% more SP'],[100,'Hold The Line','not documented yet']]],
+ ['sur','Survival','Max HP +2% of level HP per 10',[[25,'Danger Sense','monster wind-ups flash a warning (not bosses)'],[50,'Hiding (C)','invisible to monsters and most players for 30s'],[75,'Searching (Z)','reveal footprints, ambushers and hiders for 60s'],[100,'Battle Healing','not documented yet']]],
+ ['int','Intelligence','SP max +4 per 10',[[25,'Appraisal','see full details of others’ items and gear'],[50,'Analyze','lock on to see a monster’s level, HP, posture and damage'],[75,'Mind’s Eye','see monsters and players through walls within 40 studs'],[100,'Bestiary Mastery','not documented yet']]],
+ ['bre','Brewing','Potion strength +1.5% per 10',[[25,'Slow Steep','your potions last 50% longer'],[50,'Hidden Brew','brew tainted potions'],[75,'Potent Brews','brewed potions are 20% stronger'],[100,'Philosopher’s Draught','not documented yet']]],
+ ['tam','Taming','Familiar ability +10%, taming odds +4% per 10',[[25,'Swift Bond','familiar ability cooldown −25%'],[50,'Quick Bond','familiar takes a fatal hit for you (toggle)'],[75,'Long Heart','tame mountable familiars'],[100,'Beast Master','not documented yet']]]
+];
+
+const RACES=[
+ ['Human',22,{spr:10,prof:10},'SP regen +10%, weapon proficiency XP +10%'],
+ ['Varenni',20,{luck:15,sell:15},'Drop luck +15%, shops pay 15% more'],
+ ['Kaith',18,{hpr:.15,spd:2,sprint:10},'HP regen +0.15%/s, Speed +2, sprint 10% faster'],
+ ['Saelith',15,{cdr:8,spm:10},'Skill cooldown −8%, SP max +10, two sword-skill slots from the start (more at 25, 40, 55)'],
+ ['Elf',7,{cc:8},'Crit chance +8%'],
+ ['Dark Elf',7,{hp:10,pres:30},'Max HP +10, paralysis and poison resist +30%'],
+ ['Treant',5,{},'Root (L): sink in under a tree for double healing and half damage; heals 10% faster outdoors by day'],
+ ['Dwarf',5,{blunt:10},'Blunt resist +10%, +50 damage under 10% HP, 20% smaller'],
+ ['Teyl',4,{pierce:12,fish:25},'Pierce damage +12% (rapiers, spears), fishing luck +25%'],
+ ['Revenant',2,{res:5},'Resist +5%, loses half XP and Col on death, survives a killing blow at 1 HP once an hour'],
+ ['Kindred',2,{hp:10,heal:12},'Starts with 4 lives, healing +12%, max HP +10']
+];
+const TRAITS=[
+ ['Warrior','pro','Iron Guard: parry +25%'],['Rogue','agi','Dodges get 0.05s more i-frames'],
+ ['Leader','com','Rally (G): everyone near you hits 20% harder for 30s, every 5 min'],
+ ['Blacksmith','cra','Forged weapons roll a higher tier more often; Fine Make doubles an extra stat'],
+ ['Alchemist','bre','Throw potions with R; keeps the cauldron'],
+ ['Beasttamer','tam','Beast Whisperer: tameable beasts notice you 10x as often'],
+ ['Survivalist','sur','Second Wind: under 20% HP heal 10% over 3s and clear poison or burn (3 min); keeps the campfire'],
+ ['Strategist','int','New Map: full floor map, allies anywhere, others within 250 studs'],
+ ['Jack of All Trades','','All stats cap at 75, but every 10th level grants 5 extra points (250 by level 100)']
+];
+
+// [level, name, tier, stats, source]
+const W={
+ 'One-Handed Sword':[[1,'Iron Sword','C',{atk:15,dur:250},'Forge'],[1,'Blade of Grass','S',{atk:17,dur:350},'Wolf, 0.5%'],[5,'Anneal Blade','B',{atk:17,dur:340},'Quest (Horunka)'],[6,'Steel Sword','',{atk:17,dur:330},'Forge'],[6,'Skyduster','A',{atk:21,dur:550,spd:2},'Alpha Wolf, 3%'],[9,'Darksteel Sword','C',{atk:19,dur:460},'Forge'],[12,'Ochre Edge','',{atk:21},'Forge'],[15,'Stout Brand','',{atk:22},'Forge'],[15,'Sandduster','A',{atk:23,dur:600},'Bullbous Bow, 3%'],[18,'Minos','',{atk:23},'Forge'],[18,'Stormcrown','A',{atk:24,dur:680,cdr:5},'Asterius, 5%'],[22,'Silverleaf','',{atk:25},'Forge'],[30,'Verdant Oath','C',{atk:28,dur:780},'Floor 3'],[36,'Hallowed Sword','',{atk:31},'Forge']],
+ 'Rapier':[[1,'Wind Fleuret','A',{atk:16,dur:350},'Little Nepent, 1%'],[6,'Kingfisher','',{atk:18},'Ruin Kobold Sentinel'],[12,'Waspsting','',{atk:19},'Forge'],[15,'Stormquill','',{atk:19},'Forge'],[18,'Labyrinth Thorn','',{atk:20},'Forge'],[22,'Moonthread','',{atk:22},'Forge'],[25,'Chivalric Rapier','',{atk:23},'Forge'],[33,'Regina’s Sting','A',{atk:27,dur:820},'Floor 3'],[35,'Hallowed Rapier','',{atk:28},'Forge']],
+ 'Greatsword':[[1,'Iron Greatsword','C',{atk:28,dur:300},'Forge'],[1,'Haymaker','A',{atk:31,dur:380},'Frenzy Boar, 1%'],[6,'Steel Greatsword','',{atk:29},'Forge'],[6,'Lordsplitter','',{atk:34},'Illfang'],[6,'Gatebreaker','A',{atk:36,dur:520},'Ruin Kobold Sentinel'],[8,'Razortusk','C',{atk:31,dur:450},'Forge'],[9,'Darksteel Greatsword','C',{atk:35,dur:500},'Forge'],[12,'Mesabreaker','',{atk:35},'Forge'],[15,'Tremor','',{atk:37},'Forge'],[18,'Kingshorn','A',{atk:43,dur:700,slash:3},'Asterius'],[18,'Bullcleaver','C',{atk:41,dur:640},'Forge'],[22,'Moonwarden','',{atk:42},'Forge'],[26,'Elderwood','',{atk:43},'Floor 3'],[37,'Hallowed Greatsword','',{atk:51},'Forge']],
+ 'Dagger':[[1,'Iron Dagger','C',{atk:10,dur:200},'Forge'],[1,'Wolftooth','A',{atk:12,dur:300},'Wolf 1%, Alpha Wolf'],[6,'Steel Dagger','',{atk:12},'Forge'],[6,'Duskfang','A',{atk:14,dur:320,cc:3},'Razorback Boar, 3%'],[9,'Darksteel Dagger','',{atk:13},'Forge'],[12,'Sandmaw','',{atk:14},'Forge'],[15,'Jolt','C',{atk:15,dur:500},'Forge'],[18,'Ringfang','',{atk:16},'Forge'],[22,'Thicketfang','A',{atk:17},'Floor 3'],[27,'Rotthorn','',{atk:18},'Forge'],[29,'Nightsting','',{atk:19},'Floor 3'],[35,'Hallowed Dagger','',{atk:21},'Forge']],
+ 'Greathammer':[[20,'Kingsmaul','S',{atk:56,dur:720,bluntd:3,pen:5,cdr:8,spr:8},'Asterius'],[20,'Goldmaul','A',{atk:55,dur:680,luck:5},'Baran'],[20,'Steelmaul','A',{atk:54,dur:660,res:1.5},'Nato'],[21,'Greystump','',{atk:46},'Floor 3'],[25,'Crownfall','',{atk:49},'Floor 3']],
+ 'Katana':[[1,'Komorebi','',{atk:17},'Little Nepent, 1%'],[6,'Kurenai','',{atk:20},'Illfang'],[12,'Benikabuto','',{atk:20},'Forge'],[15,'Raikiri','',{atk:21},'Forge'],[15,'Shiden','A',{atk:21,dur:600,spr:5,cc:3},'Storm Hornet, 1%'],[18,'Gyuki','C',{atk:22,dur:610},'Forge'],[22,'Kinrou','A',{atk:23},'Floor 3'],[31,'Yamigiri','A',{atk:27,dur:720},'Floor 3'],[37,'Hallowed Katana','',{atk:29},'Forge']],
+ 'Spear':[[1,'Iron Spear','C',{atk:15,dur:260},'Forge'],[3,'Heronbeak','A',{atk:17,dur:340},'Ruin Kobold Trooper'],[6,'Steel Spear','',{atk:17},'Forge'],[9,'Darksteel Spear','',{atk:19},'Forge'],[12,'Savanna Pike','',{atk:21},'Forge'],[15,'Fourhorn','',{atk:22},'Forge'],[18,'Hornlance','C',{atk:23,dur:610},'Forge'],[22,'Mistpiercer','',{atk:25},'Forge'],[25,'Rootspike','',{atk:26},'Forge'],[28,'Jadeward Lance','',{atk:28},'Floor 3'],[36,'Hallowed Spear','',{atk:31},'Forge']]
+};
+const A={
+ shield:['Shield',[[1,'Wooden Buckler','',{},'Starter'],[1,'Iron Shield','',{hp:4,par:20,pos:11,res:1},'Forge'],[1,'Mossback','',{hpr:.15,par:20,pos:13,res:1},'Little Nepent, 1%'],[6,'Steel Shield','',{hp:6,par:30,pos:14,res:1.5},'Forge'],[6,'Fangward','',{},'Illfang'],[12,'Redsteel Shield','',{hp:9,par:35,pos:18,res:2},'Forge'],[12,'Spotback','',{hp:6,hpr:.15,par:35,pos:35,res:2},'Red Spotted Beetle'],[15,'Stormsteel Shield','',{hp:12,par:40,pos:38,res:2.5},'Forge'],[18,'Bullwark','',{pos:41},'Floor 2'],[22,'Crescent Shield','',{hp:16,par:50,pos:24,res:3},'Forge'],[26,'Barkguard','',{hp:23,par:55,hpr:.15,pos:25,res:3.5},'Floor 3']]],
+ helm:['Helmet',[[1,'Hood','',{hp:2,res:.5,luck:3},'Blacksmith shop'],[1,'Leather Cap','',{hp:2,heal:3,res:.5},'Tailor'],[1,'Iron Helm','',{hp:5,res:.5},'Forge'],[1,'Boar Hide Helm','',{hp:3,hpr:.1,heal:4,res:.5},'Tailoring'],[1,'Wolfhide Hood','',{hp:2,spr:5,cc:1,res:1},'Tailoring 25'],[3,'Kobold Helm','',{hp:5,res:1,mine:10},'Forge or drop'],[6,'Steel Helm','',{hp:9,res:1},'Forge'],[12,'Ox Hide Hood','',{hp:4,cdr:2,res:1},'Tailoring 55'],[12,'Redsteel Helm','',{hp:12,res:1.5},'Forge'],[15,'Sandrunner Hood','',{hp:5,spr:4,res:1.5},'Tailoring 70'],[15,'Stormsteel Helm','',{hp:16,res:2},'Forge'],[18,'Circlet of the Taurus King','',{hp:10,cd:10,spm:5,res:2,dmg:5},'Asterius'],[20,'Silkweave Cowl','',{hp:6,cdr:3,res:1.5},'Tailoring 95'],[22,'Crescent Helm','',{hp:19,res:2},'Forge'],[23,'Thornback Crest','',{hp:7,spm:5,cc:2,res:2},'Tailoring 105'],[26,'Heartwood Helm','',{hp:25,res:2.5},'Forge']]],
+ under:['Underarmor',[[1,'Leather Underarmor','',{hp:3,spd:1,res:.5},'Tailor'],[1,'Boar Hide Underarmor','',{hp:5,hpr:.1,spd:2,res:1},'Tailoring'],[1,'Wolfhide Underarmor','',{hp:3,spd:4,spr:5,res:1},'Tailoring'],[1,'Hunter’s Underarmor','',null,'Little Nepent, 1%'],[1,'Knight’s Underarmor','',null,'Ruin Kobold Sentinel, 1%'],[1,'Midnight Underarmor','',null,'Illfang, 5%'],[6,'Chain Underarmor','',{hp:10,res:2},'Forge'],[6,'Brigandine Underarmor','',{hp:8,heal:10,spd:3,res:1.5},'Tailoring'],[9,'Darksteel Underarmor','',{hp:10,heal:10,spd:4,res:2},'Forge'],[12,'Ox Hide Underarmor','',{hp:5,spd:4,res:2},'Tailoring 55'],[15,'Sandrunner Underarmor','',{hp:6,spd:5,res:2.5},'Tailoring 70'],[15,'Stampede Coat','',null,'Trembling Cow or Bullbous Bow, 2%'],[18,'Hornsteel Underarmor','',{hp:12,heal:10,spd:4,res:3},'Tailoring 85'],[20,'Taurus King’s Mantle','',{hp:18,dmg:4,spd:3,res:3.5},'Asterius'],[23,'Mistsilk Underarmor','',{hp:16,heal:12,spd:5,res:3.5},'Tailoring 100'],[26,'Silverbough Underarmor','',{hp:18,heal:14,spd:5,res:4},'Tailoring 115']]],
+ chest:['Chestpiece',[[1,'Iron Chestplate','',{hp:10,res:1},'Forge'],[1,'Leather Coat','',{hp:4,cd:3,res:.5},'Tailor'],[1,'Boar Hide Vest','',{hp:6,heal:4,res:1},'Tailoring'],[1,'Wolfhide Coat','',{hp:4,spr:5,cc:1,res:1.5},'Tailoring 25'],[6,'Steel Chestplate','',{hp:15,res:2},'Forge'],[6,'Coat of Midnight','',{hp:15,spd:1,dmg:5,cc:3,spm:5,res:2.5},'Illfang'],[12,'Ox Hide Coat','',{hp:7,cdr:2,res:2},'Tailoring 55'],[12,'Redsteel Chestplate','',{hp:20,res:2.5},'Forge'],[15,'Sandrunner Coat','',{hp:9,spr:4,res:2.5},'Tailoring 70'],[15,'Stormsteel Chestplate','',{hp:26,res:3},'Forge'],[15,'Mighty Strap of Leather','',null,'Lesser Taurus Striker, 1%'],[18,'Gilded General’s Harness','',null,'Baran, 1%'],[20,'Silkweave Wrap','',{hp:10,cdr:3,res:3},'Tailoring 95'],[22,'Crescent Chestplate','',{hp:32,res:3.5},'Forge'],[23,'Thornback Mantle','',{hp:12,cc:2,res:3},'Tailoring 105'],[26,'Heartwood Chestplate','',{hp:40,res:3.5},'Forge'],[36,'Hallowed Cuirass','',{hp:61,res:4.5},'Forge']]],
+ legs:['Leggings',[[1,'Leather Pants','',{hp:3,spr:2,res:.5},'Tailor'],[1,'Iron Greaves','',{hp:7,res:.5},'Forge'],[1,'Boar Hide Leggings','',{hp:4,hpr:.1,heal:4,res:1},'Tailoring'],[1,'Wolfhide Leggings','',{hp:3,spm:3,cc:1,res:1},'Tailoring 25'],[6,'Steel Greaves','',{hp:12,res:1},'Forge'],[12,'Ox Hide Leggings','',{hp:5,cdr:2,res:1},'Tailoring 55'],[12,'Redsteel Greaves','',{hp:15,res:1.5},'Forge'],[15,'Sandrunner Leggings','',{hp:6,spr:4,res:1.5},'Tailoring'],[15,'Stormsteel Greaves','',{hp:20,res:2},'Forge'],[18,'Colonel’s Greaves','',null,'Nato, 1%'],[20,'Silkweave Leggings','',{hp:7,cdr:3,res:1.5},'Tailoring 95'],[22,'Crescent Greaves','',{hp:24,res:2},'Forge'],[23,'Thornback Leggings','',{hp:8,spm:5,cc:2,res:2},'Tailoring 105'],[26,'Heartwood Greaves','',{hp:30,res:2.5},'Forge'],[30,'Jadeward Greaves','',{hp:37,res:3},'Forge'],[36,'Hallowed Legguards','',{hp:46,res:3.25},'Forge']]],
+ acc:['Accessory 1',[[1,'Copper Ring','',{spr:5},'General merchant'],[1,'Pine Charm','',{hp:4},'—'],[3,'Iron Ring','',{hp:2,res:.5},'Forge'],[6,'Crystal Ring','',{hpr:.2,heal:10,spm:5,dmg:1.5},'Forge'],[22,'Moonwell Ring','',{hpr:.3,spm:10,heal:15,dmg:3},'Forge'],[23,'Leo Claw Necklace','',{hp:8,tame:20},'Tailoring 100']]]
+};
+A.acc2=['Accessory 2',A.acc[1]];
+// [name, floor, food, stats, ability, mount]
+const FAM=[
+ ['Wolf Pup',1,'Boar Skewer (shop)',{},'Bites for 4 damage every 14.2s'],
+ ['Truffle Mole',1,'Peanuts (shop)',{gather:15,luck:20},'Gathering luck +15%, drop luck +20%'],
+ ['Giant Truffle Mole',1,'Ride mini-game (rare, farm fields)',{},'Mount: 1.5x sprint speed',1],
+ ['Ragout Rabbit',1,'Marigold (gathered)',{dmg:4.4,spd:3.3},'Damage +4.4%, Speed +3.3'],
+ ['Ox Calf',2,'Aloe Vera (gathered)',{},'Heals 5.6% max HP when you drop under 35% (45s cooldown)'],
+ ['Storm Hornet',2,'Shortcake (F2 food shop)',{},'Poison sting every 14.9s for 21% light-attack damage over 5s'],
+ ['Squirrel',3,'Hoarded Acorns (Mistwood Squirrel)',{},'Throws an acorn every 10.5s for 48% light-attack damage*'],
+ ['Owl',3,'Moth Wings (F3 shops)',{},'Swoops every 12s: 32% light-attack damage, then 40% bleed*'],
+ ['Whip Spider',3,'Moth Wings (F3 shops)',{},'Webs your target for 4s, every 9s*'],
+ ['Leo Tiger',3,'Ride mini-game',{},'Mount: 1.5x sprint speed',1],
+ ['Burl',3,'Oak Sap (labyrinth)',{},'Sometimes blocks an incoming hit for you']
+];
+const LBL={atk:['Attack',''],dur:['Durability',''],hp:['Max HP','+'],res:['Resist','%'],spd:['Speed','+'],dmg:['Damage','%'],cc:['Crit chance','%'],cd:['Crit damage','%'],spm:['SP max','+'],spr:['SP regen','%'],heal:['Healing','%'],hpr:['HP regen /s','%'],cdr:['Skill cooldown','−%'],luck:['Drop luck','%'],par:['Parry',''],pos:['Posture reduction','%'],slash:['Slash damage','%'],bluntd:['Blunt damage','%'],pierce:['Pierce damage','%'],pen:['Penetration','%'],blunt:['Blunt resist','%'],pres:['Paralysis/poison resist','%'],mine:['Mining luck','%'],gather:['Gathering luck','%'],tame:['Taming luck','%'],fish:['Fishing luck','%'],prof:['Proficiency XP','%'],sell:['Sell price','%'],sprint:['Sprint speed','%'],dodge:['Dodge cooldown','−%'],party:['Party damage','%'],hpPct:['Max HP (of level HP)','%'],repair:['Repair cost','−%'],potion:['Potion strength','%']};
+const fmt=(k,v)=>{const[,u]=LBL[k]||['',''];v=Math.round(v*100)/100;return u==='+'?'+'+v:u==='%'?'+'+v+'%':u==='−%'?'−'+v+'%':String(v)};
+const statLine=s=>s===null?'<span class="mut">Stats not listed yet</span>':Object.keys(s).length?Object.entries(s).map(([k,v])=>`<em>${esc(LBL[k][0])} ${esc(fmt(k,v))}</em>`).join(' · '):'<span class="mut">No bonus stats</span>';
+
+const DEF={race:'Human',trait:'Warrior',lv:25,s:{pro:0,cra:0,agi:0,com:0,sur:0,int:0,bre:0,tam:0},wt:'One-Handed Sword',w:'Anneal Blade',shield:'',helm:'',under:'',chest:'',legs:'',acc:'',acc2:'',fam:''};
+let S=JSON.parse(JSON.stringify(DEF));
+try{const v=localStorage.getItem('ls-builder-cur');if(v)S=Object.assign(S,JSON.parse(v))}catch(e){}
+
+$('race').innerHTML=RACES.map(r=>`<option>${esc(r[0])}</option>`).join('');
+$('trait').innerHTML=TRAITS.map(t=>`<option>${esc(t[0])}</option>`).join('');
+
+const traitOf=()=>TRAITS.find(t=>t[0]===S.trait)||TRAITS[0];
+const cap=k=>{const t=traitOf();return t[1]===k?100:75};
+const totalPts=()=>2*S.lv+(S.trait==='Jack of All Trades'?5*Math.floor(S.lv/10):0);
+const used=()=>Object.values(S.s).reduce((a,b)=>a+b,0);
+
+function buildStats(){
+ $('stats').innerHTML=STATS.map(([k,n,per])=>`<div class="srow" data-k="${k}">
+  <div class="sn"><b>${esc(n)}</b><small>${esc(per)}</small></div>
+  <button class="btn" data-d="-1" aria-label="Lower ${esc(n)}">−</button>
+  <div class="bar"><i></i><u style="left:25%"></u><u style="left:50%"></u><u style="left:75%"></u><input type="range" min="0" max="100" step="1" aria-label="${esc(n)} points"></div>
+  <button class="btn" data-d="1" aria-label="Raise ${esc(n)}">+</button>
+  <div class="sv"></div><div class="ms"></div></div>`).join('');
+}
+function setStat(k,v){
+ const others=used()-S.s[k];
+ v=Math.max(0,Math.min(v,cap(k),totalPts()-others));
+ S.s[k]=v;render();
+}
+function opt(list,sel,ph){return `<option value="">${ph}</option>`+list.map(i=>`<option value="${esc(i[1])}" ${i[1]===sel?'selected':''}>${i[0]>S.lv?'⚠ ':''}Lv ${i[0]} · ${esc(i[1])}${i[2]?' ('+i[2]+')':''}</option>`).join('')}
+function buildEq(){
+ let h=`<label class="slot"><span>Weapon type</span><select id="wt">${Object.keys(W).map(t=>`<option ${t===S.wt?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+ h+=`<label class="slot"><span>Weapon</span><select data-s="w">${opt(W[S.wt],S.w,'None')}</select><div class="chip" id="c-w"></div></label>`;
+ for(const k in A)h+=`<label class="slot"><span>${A[k][0]}</span><select data-s="${k}">${opt(A[k][1],S[k],'None')}</select><div class="chip" id="c-${k}"></div></label>`;
+ $('eq').innerHTML=h;
+}
+const find=(list,n)=>list.find(i=>i[1]===n);
+function chip(id,it){
+ const el=$('c-'+id);if(!el)return;
+ if(!it){el.innerHTML='';return}
+ el.innerHTML=(it[2]?`<span class="tier">${esc(it[2])}</span>`:'')+statLine(it[3])+`<br><span class="mut">${esc(it[4])}</span>`+(it[0]>S.lv?` <span class="w">Needs level ${it[0]}</span>`:'');
+}
+
+function render(){
+ $('race').value=S.race;$('trait').value=S.trait;$('lv').value=S.lv;$('lvo').textContent=S.lv;
+ for(const k in S.s)S.s[k]=Math.min(S.s[k],cap(k));
+ const left=totalPts()-used();
+ $('pts').textContent=left;$('ptsBox').classList.toggle('over',left<0);
+ $('ptsTxt').textContent=`of ${totalPts()} stat points left`;
+ document.querySelectorAll('.srow').forEach(r=>{
+  const k=r.dataset.k,v=S.s[k],c=cap(k),st=STATS.find(x=>x[0]===k);
+  r.querySelector('i').style.width=v+'%';
+  r.querySelector('input').value=v;
+  r.querySelector('.sv').innerHTML=`${v}<small> / ${c}</small>`;
+  r.querySelector('.ms').innerHTML=st[3].map(([at,n])=>`<span class="${v>=at?'on':''}" title="${esc(n)}">${at} ${esc(n)}</span>`).join('');
+ });
+ // totals
+ const t={};const add=o=>{if(o)for(const k in o)t[k]=(t[k]||0)+o[k]};
+ const race=RACES.find(r=>r[0]===S.race)||RACES[0];add(race[2]);
+ const wpn=find(W[S.wt]||[],S.w);if(wpn)add(wpn[3]);chip('w',wpn);
+ for(const k in A){const it=find(A[k][1],S[k]);if(it)add(it[3]);chip(k,it)}
+ const fam=FAM.find(f=>f[0]===S.fam);if(fam)add(fam[3]);
+ const d=k=>Math.floor(S.s[k]/10);
+ add({dmg:d('pro'),repair:3*d('cra'),dodge:2*d('agi'),spd:d('agi'),party:.5*d('com'),hpPct:2*d('sur'),spm:4*d('int'),potion:1.5*d('bre')});
+ if(S.s.agi>=25)t.dodge=(t.dodge||0)+20;
+ if(S.trait==='Warrior')t.parBonus=25;
+ $('bAtk').textContent=t.atk||0;$('bHp').textContent='+'+(Math.round((t.hp||0)*100)/100);$('bRes').textContent=(Math.round((t.res||0)*100)/100)+'%';
+ const order=['dmg','cc','cd','spd','spm','spr','cdr','heal','hpr','hpPct','par','pos','dur','slash','bluntd','pierce','pen','blunt','pres','dodge','party','luck','gather','mine','fish','tame','prof','sell','sprint','repair','potion'];
+ $('tot').innerHTML=order.filter(k=>t[k]).map(k=>`<tr><td>${esc(LBL[k][0])}</td><td>${esc(fmt(k,t[k]))}</td></tr>`).join('')+(t.parBonus?`<tr><td>Parry <small>(Iron Guard)</small></td><td>+25%</td></tr>`:'')||'<tr><td class="mut">No bonuses yet</td><td></td></tr>';
+ $('shName').textContent=`${S.race} ${S.trait}`;$('shLv').textContent='Lv '+S.lv;
+ const tr=traitOf();
+ $('inh').innerHTML=`<li><b>${esc(race[0])}</b> (${race[1]}% roll): ${esc(race[3])}</li><li><b>${esc(tr[0])}</b>${tr[1]?' ('+esc(STATS.find(s=>s[0]===tr[1])[1])+' to 100)':''}: ${esc(tr[2])}</li>`;
+ const sk=[];STATS.forEach(([k,n,,m])=>m.forEach(([at,sn,ds])=>{if(S.s[k]>=at)sk.push(`<li><b>${esc(sn)}</b> <span class="mut">${esc(n)} ${at}</span><br>${esc(ds)}</li>`)}));
+ $('sk').innerHTML=sk.join('')||'<li class="mut">Put 25 points in a stat to unlock its first skill.</li>';
+ $('famOut').innerHTML=fam?`<li><b>${esc(fam[0])}</b> <span class="mut">Floor ${fam[1]}</span><br>${esc(fam[4])}${S.s.tam>=25?'<br><span class="mut">Ability cooldown −25% (Taming 25)</span>':''}${S.s.tam?`<br><span class="mut">Ability strength +${d('tam')*10}% from Taming</span>`:''}</li>`:'<li class="mut">No familiar picked.</li>';
+ document.querySelectorAll('.fc').forEach(b=>{const f=FAM.find(x=>x[0]===b.dataset.f);b.classList.toggle('on',S.fam===f[0]);b.classList.toggle('lock',!famOk(f))});
+ try{localStorage.setItem('ls-builder-cur',JSON.stringify(S))}catch(e){}
+}
+const famOk=f=>(f[5]?S.s.tam>=75:true)&&(f[1]===1||S.s.tam>=(f[1]-1)*10);
+function buildFam(){
+ $('fam').innerHTML=FAM.map(f=>`<button class="fc" data-f="${esc(f[0])}"><b>${esc(f[0])}</b><small>Floor ${f[1]} · ${esc(f[2])}</small><small>${esc(f[4])}</small>${f[5]?'<small>Needs Taming 75</small>':f[1]>1?`<small>Needs Taming ${(f[1]-1)*10}</small>`:''}</button>`).join('')+'<p class="mut" style="grid-column:1/-1;margin:0">* Listed at Taming 60 or higher.</p>';
+}
+
+buildStats();buildEq();buildFam();render();
+
+$('race').onchange=e=>{S.race=e.target.value;render()};
+$('trait').onchange=e=>{S.trait=e.target.value;render()};
+$('lv').oninput=e=>{S.lv=+e.target.value;buildEq();render()};
+$('stats').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const k=b.closest('.srow').dataset.k;setStat(k,S.s[k]+ +b.dataset.d*(e.shiftKey?5:1))});
+$('stats').addEventListener('input',e=>{if(e.target.type!=='range')return;setStat(e.target.closest('.srow').dataset.k,+e.target.value)});
+$('eq').addEventListener('change',e=>{if(e.target.id==='wt'){S.wt=e.target.value;S.w='';buildEq()}else if(e.target.dataset.s)S[e.target.dataset.s]=e.target.value;render()});
+$('fam').addEventListener('click',e=>{const b=e.target.closest('.fc');if(!b)return;S.fam=S.fam===b.dataset.f?'':b.dataset.f;render()});
+$('bReset').onclick=()=>{S=JSON.parse(JSON.stringify(DEF));buildEq();render();msg('Build reset.')};
+
+const enc=o=>'LS1'+btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const dec=s=>JSON.parse(decodeURIComponent(escape(atob(s.trim().replace(/^LS1/,'')))));
+const msg=t=>{$('msg').textContent=t};
+$('bShare').onclick=()=>{$('dTxt').value=enc(S);$('dlg').classList.add('on');$('dTxt').select()};
+$('dClose').onclick=()=>$('dlg').classList.remove('on');
+$('dCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('dTxt').value);$('dCopy').textContent='Copied'}catch(e){$('dTxt').select();$('dCopy').textContent='Select and copy'}setTimeout(()=>$('dCopy').textContent='Copy',1500)};
+$('bImp').onclick=()=>{try{const o=dec($('imp').value);S=Object.assign(JSON.parse(JSON.stringify(DEF)),o,{s:Object.assign({},DEF.s,o.s)});buildEq();render();msg('Build loaded.')}catch(e){msg('That code didn’t work. Check it was copied in full.')}};
+
+let saved=[];try{saved=JSON.parse(localStorage.getItem('ls-builder-saved')||'[]')}catch(e){}
+function drawSaved(){
+ $('saved').innerHTML=saved.length?saved.map((b,i)=>`<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--ln)"><span style="color:var(--ink)">${esc(b.n)}</span><span style="display:flex;gap:6px"><button class="btn" data-ld="${i}">Load</button><button class="btn" data-rm="${i}" aria-label="Delete">✕</button></span></div>`).join(''):'No saved builds yet.';
+}
+drawSaved();
+$('bSave').onclick=()=>{saved.unshift({n:`Lv ${S.lv} ${S.race} ${S.trait}${S.w?' · '+S.w:''}`,b:JSON.parse(JSON.stringify(S))});saved=saved.slice(0,12);try{localStorage.setItem('ls-builder-saved',JSON.stringify(saved))}catch(e){}drawSaved();msg('Saved in this browser.')};
+$('saved').addEventListener('click',e=>{const l=e.target.dataset.ld,r=e.target.dataset.rm;if(l!==undefined){S=JSON.parse(JSON.stringify(saved[l].b));buildEq();render();msg('Build loaded.')}if(r!==undefined){saved.splice(r,1);try{localStorage.setItem('ls-builder-saved',JSON.stringify(saved))}catch(e){}drawSaved()}});
+}
+</script>
+</body>
+</html>
